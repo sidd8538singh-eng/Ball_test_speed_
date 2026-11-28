@@ -59,6 +59,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Mobile app API (/api/app/...): player_id uploads with automatic analysis
+try:
+    from .app_api import router as app_api_router, start_worker as start_app_worker
+except ImportError:
+    from app_api import router as app_api_router, start_worker as start_app_worker
+
+app.include_router(app_api_router)
+start_app_worker()
+
+
+@app.middleware("http")
+async def video_paths_only(request, call_next):
+    """`video_path` query parameters may only point at video files (not .env, /proc, etc.)."""
+    video_path = request.query_params.get("video_path")
+    if video_path and not os.path.realpath(video_path).lower().endswith((".mp4", ".mov", ".avi", ".webm")):
+        return JSONResponse(status_code=400, content={"detail": "video_path must be a video file."})
+    return await call_next(request)
+
 
 @app.get("/health")
 @app.get("/api/health")

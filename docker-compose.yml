@@ -20,6 +20,9 @@ services:
       - CORS_ORIGINS=${CORS_ORIGINS:-*}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - MAX_UPLOAD_SIZE_MB=${MAX_UPLOAD_SIZE_MB:-500}
+      - APP_API_KEY=${APP_API_KEY:-}
+      - APP_PUBLIC_BASE_URL=${APP_PUBLIC_BASE_URL:-}
+      - APP_MAX_UPLOAD_MB=${APP_MAX_UPLOAD_MB:-200}
     volumes:
       # Persistent storage mount: saves uploads, reports, videos, and locked calibrations
       - ./storage:/app/storage
