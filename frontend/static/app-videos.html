@@ -6,52 +6,80 @@
 <meta name="robots" content="noindex">
 <title>App Videos</title>
 <style>
-  :root { --bg:#0b1424; --card:#13213a; --line:#24385c; --text:#eef3fb; --muted:#93a4c0; --gold:#e9ad2f; --red:#ff7b7b; --green:#43c98a; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui, sans-serif; padding:20px 16px 60px; }
-  main { max-width:1100px; margin:0 auto; }
-  h1 { font-size:22px; margin:0 0 4px; } a { color:var(--gold); }
-  input, button { font:inherit; border-radius:8px; border:1px solid var(--line); padding:10px 12px; background:var(--card); color:var(--text); }
-  button { cursor:pointer; background:var(--gold); color:#10192b; font-weight:700; border:0; }
-  button.plain { background:var(--card); color:var(--gold); border:1px solid var(--line); font-weight:600; }
-  .bar { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0; }
-  details { background:var(--card); border:1px solid var(--line); border-radius:12px; margin-bottom:12px; }
-  summary { cursor:pointer; padding:12px 16px; font-weight:700; }
-  summary span { color:var(--muted); font-weight:400; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px,1fr)); gap:12px; padding:0 12px 12px; }
-  .video { border:1px solid var(--line); border-radius:10px; padding:10px; min-width:0; }
-  video { width:100%; max-height:380px; background:#000; border-radius:6px; margin-top:8px; }
-  .speed { font-size:24px; font-weight:800; }
-  .muted { color:var(--muted); font-size:12px; } .warn { color:var(--red); font-size:12px; }
-  .ok { color:var(--green); }
-  .buttons { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center; }
-  .buttons button { padding:6px 10px; font-size:12px; }
+  :root { --bg:#0b1424; --card:#13213a; --card2:#0f1b30; --line:#24385c; --text:#eef3fb; --muted:#93a4c0; --gold:#e9ad2f; --red:#ff8a8a; --green:#43c98a; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui, -apple-system, sans-serif; }
+  header { border-bottom:1px solid var(--line); background:var(--card2); }
+  .wrap { max-width:1180px; margin:0 auto; padding:0 16px; }
+  header .wrap { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:14px; padding-bottom:14px; flex-wrap:wrap; }
+  h1 { font-size:20px; margin:0; }
+  a { color:var(--gold); text-decoration:none; }
+  input, button { font:inherit; border-radius:8px; border:1px solid var(--line); padding:10px 14px; background:var(--card); color:var(--text); }
+  button { cursor:pointer; background:var(--gold); color:#10192b; font-weight:700; border-color:var(--gold); }
+  main.wrap { padding-top:20px; padding-bottom:60px; }
+  .login { max-width:360px; margin:50px auto; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:24px; display:flex; flex-direction:column; gap:12px; }
+  .login input { background:var(--card2); }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 16px; }
+  .stat b { display:block; font-size:26px; } .stat span { color:var(--muted); font-size:12px; }
+  .tools { display:flex; gap:8px; margin-bottom:18px; } .tools input { flex:1; min-width:0; }
+  .note { margin-bottom:12px; color:var(--muted); } .note.error { color:var(--red); text-align:center; }
+  .player { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:14px; overflow:hidden; }
+  .head { width:100%; display:flex; align-items:center; gap:12px; text-align:left; background:none; border:0; color:var(--text); padding:14px 16px; font-weight:400; }
+  .avatar { width:42px; height:42px; flex:none; border-radius:50%; background:var(--gold); color:#10192b; display:grid; place-items:center; font-weight:800; font-size:17px; }
+  .who { flex:1; min-width:0; } .who b { display:block; font-size:16px; } .who span { color:var(--muted); font-size:12px; }
+  .count { background:var(--card2); border:1px solid var(--line); border-radius:20px; padding:3px 12px; font-size:12px; white-space:nowrap; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px,1fr)); gap:14px; padding:4px 14px 16px; }
+  .video { background:var(--card2); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; min-width:0; }
+  video, .novideo { width:100%; aspect-ratio:4/5; background:#000; display:block; }
+  .novideo { display:grid; place-items:center; color:var(--muted); }
+  .tabs { display:flex; border-bottom:1px solid var(--line); }
+  .tabs button { flex:1; border:0; border-radius:0; background:none; color:var(--muted); font-size:13px; font-weight:600; padding:9px; }
+  .tabs button[aria-pressed="true"] { color:var(--gold); box-shadow:inset 0 -2px 0 var(--gold); }
+  .info { padding:12px; }
+  .speed { font-size:28px; font-weight:800; line-height:1.1; } .speed small { font-size:13px; color:var(--muted); font-weight:600; }
+  .badge { display:inline-block; border-radius:6px; padding:1px 8px; font-size:11px; font-weight:700; margin-right:4px; border:1px solid var(--line); color:var(--muted); }
+  .badge.ok { color:var(--green); border-color:var(--green); }
+  .muted { color:var(--muted); font-size:12px; margin-top:6px; }
+  .warn { color:var(--red); font-size:12px; margin-top:6px; }
+  .more { display:block; margin:0 auto 16px; background:var(--card2); color:var(--gold); border-color:var(--line); }
 </style>
 </head>
 <body>
-<main>
-  <h1>App Videos</h1>
-  <div><a href="/">&larr; Back to speed analyzer</a></div>
+<header>
+  <div class="wrap">
+    <h1>📱 App Videos</h1>
+    <a href="/">&larr; Speed analyzer</a>
+  </div>
+</header>
 
-  <form class="bar" id="login">
+<main class="wrap">
+  <form class="login" id="login">
+    <b>Enter password</b>
     <input type="password" id="password" placeholder="Password" autocomplete="current-password" required>
     <button type="submit">Show videos</button>
   </form>
 
-  <div class="bar" id="tools" hidden>
-    <input type="search" id="search" placeholder="Search player ID, name or city">
-    <button type="button" id="refresh">Refresh</button>
-  </div>
+  <section id="content" hidden>
+    <div class="stats" id="stats"></div>
+    <div class="tools">
+      <input type="search" id="search" placeholder="Search player name, ID or city">
+      <button type="button" id="refresh">Refresh</button>
+    </div>
+    <div id="list"></div>
+  </section>
 
-  <div id="message" class="muted" role="status"></div>
-  <div id="list"></div>
+  <div id="message" class="note error" role="status"></div>
 </main>
 
 <script>
 (function () {
+  const PAGE_SIZE = 12;
   const $ = id => document.getElementById(id);
   let password = '';
   let data = null;
+  const openState = {};
   try { password = sessionStorage.getItem('appAdminPassword') || ''; } catch (e) {}
 
   // Text is always set with textContent: names come from the player database
@@ -64,83 +92,125 @@
 
   function videoCard(v) {
     const card = el('div', 'video');
-    const speed = typeof v.speed_kmh === 'number' ? v.speed_kmh.toFixed(1) + ' km/h' : 'No speed';
-    card.append(el('div', 'speed', speed));
-    card.append(el('div', 'muted', [v.status, v.speed_type].filter(Boolean).join(' • ')));
-    card.append(el('div', 'muted', v.uploaded_at ? new Date(v.uploaded_at).toLocaleString() : ''));
-    if (v.placeholder) card.append(el('div', 'warn', 'Ball was not detected: this speed is a placeholder, not a measurement.'));
-    if (v.message) card.append(el('div', 'muted', v.message));
+    const sources = [['Original', v.input_url], ['Result', v.output_url]].filter(s => s[1]);
+    if (sources.length) {
+      const player = el('video');
+      player.controls = true;
+      player.playsInline = true;
+      player.preload = 'metadata';
+      player.src = sources[0][1] + '#t=0.5';   // shows a frame as the thumbnail
+      const tabs = el('div', 'tabs');
+      sources.forEach(([label, url], i) => {
+        const tab = el('button', '', label + ' video');
+        tab.type = 'button';
+        tab.setAttribute('aria-pressed', String(i === 0));
+        tab.onclick = () => {
+          tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === tab)));
+          player.src = url + '#t=0.5';
+          player.play().catch(() => {});
+        };
+        tabs.append(tab);
+      });
+      card.append(player, tabs);
+    } else {
+      card.append(el('div', 'novideo', 'No video'));
+    }
 
-    const buttons = el('div', 'buttons');
-    let player = null;
-    [['input', 'Play video'], ['output', 'Play result video']].forEach(([kind, label]) => {
-      const url = v[kind + '_url'];
-      if (!url) return;
-      const button = el('button', 'plain', label);
-      button.type = 'button';
-      button.onclick = () => {
-        if (!player) {
-          player = el('video');
-          player.controls = true;
-          player.playsInline = true;
-          card.append(player);
-        }
-        player.src = url;
-        player.play().catch(() => {});
-      };
-      const download = el('a', 'muted', 'download');
-      download.href = url;
-      download.setAttribute('download', '');
-      buttons.append(button, download);
-    });
-    card.append(buttons);
+    const info = el('div', 'info');
+    const speed = el('div', 'speed');
+    if (typeof v.speed_kmh === 'number') {
+      speed.append(v.speed_kmh.toFixed(1) + ' ', el('small', '', 'km/h'));
+    } else {
+      speed.append(el('small', '', v.status === 'PROCESSING' ? 'Calculating speed…' : 'No speed'));
+    }
+    const badges = el('div');
+    badges.append(el('span', 'badge' + (v.status === 'COMPLETED' ? ' ok' : ''), v.status || ''));
+    if (v.speed_type) badges.append(el('span', 'badge', v.speed_type));
+    info.append(speed, badges);
+    if (v.placeholder) info.append(el('div', 'warn', '⚠ Ball not detected: this speed is a placeholder, not a measurement.'));
+    if (v.message && !v.placeholder) info.append(el('div', 'muted', v.message));
+    if (v.uploaded_at) info.append(el('div', 'muted', new Date(v.uploaded_at).toLocaleString()));
+    card.append(info);
     return card;
   }
 
-  function group(title, subtitle, videos, open) {
-    const details = el('details');
-    const summary = el('summary', '', title + ' ');
-    summary.append(el('span', '', subtitle));
-    details.append(summary);
+  function group(key, avatar, title, subtitle, videos, openByDefault) {
+    const box = el('div', 'player');
+    const head = el('button', 'head');
+    head.type = 'button';
+    const who = el('div', 'who');
+    who.append(el('b', '', title), el('span', '', subtitle));
+    head.append(el('div', 'avatar', avatar), who, el('span', 'count', videos.length + (videos.length === 1 ? ' video' : ' videos')));
+    const body = el('div');
     const grid = el('div', 'grid');
-    let filled = false;
-    const fill = () => { if (!filled && details.open) { filled = true; videos.forEach(v => grid.append(videoCard(v))); } };
-    details.addEventListener('toggle', fill);
-    details.append(grid);
-    details.open = open;
-    fill();
-    return details;
+    const more = el('button', 'more', 'Show more');
+    more.type = 'button';
+    let shown = 0;
+    const addPage = () => {
+      videos.slice(shown, shown + PAGE_SIZE).forEach(v => grid.append(videoCard(v)));
+      shown = Math.min(shown + PAGE_SIZE, videos.length);
+      more.hidden = shown >= videos.length;
+    };
+    more.onclick = addPage;
+    body.append(grid, more);
+    const setOpen = open => {
+      openState[key] = open;
+      body.hidden = !open;
+      head.setAttribute('aria-expanded', String(open));
+      if (open && !shown) addPage();
+    };
+    head.onclick = () => setOpen(body.hidden);
+    box.append(head, body);
+    setOpen(key in openState ? openState[key] : openByDefault);
+    return box;
   }
 
   function render() {
     const query = $('search').value.trim().toLowerCase();
+    const players = data.players.filter(p => !query || [p.player_id, p.name, p.city].join(' ').toLowerCase().includes(query));
     const list = $('list');
     list.replaceChildren();
-    const players = data.players.filter(p => !query || [p.player_id, p.name, p.city].join(' ').toLowerCase().includes(query));
-    players.forEach((p, i) => list.append(group(
-      (p.name || 'Player') + ' (ID ' + p.player_id + ')',
-      [p.city, p.videos.length + ' video(s)'].filter(Boolean).join(' • '),
+    players.forEach((p, i) => list.append(group('p' + p.player_id,
+      (p.name || 'P').trim().charAt(0).toUpperCase(),
+      p.name || 'Player',
+      ['ID ' + p.player_id, p.city].filter(Boolean).join(' • '),
       p.videos, i === 0)));
     if (!query && data.legacy.length) {
-      list.append(group('Older app uploads', 'player ID was not sent • ' + data.legacy.length + ' video(s)', data.legacy, false));
+      list.append(group('legacy', '?', 'Older app uploads', 'Player ID was not sent with these', data.legacy, !data.players.length));
     }
-    $('message').textContent = players.length || !query ? data.players.length + ' player(s) have sent videos from the app.' : 'No player matches.';
+    if (!list.children.length) list.append(el('div', 'note', query ? 'No player matches.' : 'No videos yet.'));
+
+    const count = data.players.reduce((n, p) => n + p.videos.length, 0);
+    $('stats').replaceChildren(...[[data.players.length, 'Players'], [count, 'Videos with player ID'], [data.legacy.length, 'Older uploads']].map(([n, label]) => {
+      const box = el('div', 'stat');
+      box.append(el('b', '', String(n)), el('span', '', label));
+      return box;
+    }));
   }
 
   async function load() {
-    $('message').textContent = 'Loading…';
+    $('message').textContent = '';
+    $('refresh').textContent = 'Loading…';
     try {
       const response = await fetch('/api/app/admin/videos', { headers: { 'X-Admin-Password': password }, cache: 'no-store' });
       const body = await response.json();
-      if (!response.ok) throw new Error(body.message || 'Request failed');
+      if (!response.ok) {
+        if (response.status === 401) {
+          try { sessionStorage.removeItem('appAdminPassword'); } catch (e) {}
+          $('content').hidden = true;
+          $('login').hidden = false;
+        }
+        throw new Error(body.message || 'Request failed');
+      }
       data = body;
       try { sessionStorage.setItem('appAdminPassword', password); } catch (e) {}
       $('login').hidden = true;
-      $('tools').hidden = false;
+      $('content').hidden = false;
       render();
     } catch (error) {
       $('message').textContent = error.message;
-      $('login').hidden = false;
+    } finally {
+      $('refresh').textContent = 'Refresh';
     }
   }
 
