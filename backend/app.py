@@ -66,6 +66,13 @@ except ImportError:
     from app_api import router as app_api_router, start_worker as start_app_worker
 
 app.include_router(app_api_router)
+
+try:
+    from .app_admin import router as app_admin_router
+except ImportError:
+    from app_admin import router as app_admin_router
+
+app.include_router(app_admin_router)
 start_app_worker()
 
 

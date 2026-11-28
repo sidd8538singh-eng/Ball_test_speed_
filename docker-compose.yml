@@ -23,6 +23,7 @@ services:
       - APP_API_KEY=${APP_API_KEY:-}
       - APP_PUBLIC_BASE_URL=${APP_PUBLIC_BASE_URL:-}
       - APP_MAX_UPLOAD_MB=${APP_MAX_UPLOAD_MB:-200}
+      - APP_ADMIN_PASSWORD=${APP_ADMIN_PASSWORD:-}
     volumes:
       # Persistent storage mount: saves uploads, reports, videos, and locked calibrations
       - ./storage:/app/storage
