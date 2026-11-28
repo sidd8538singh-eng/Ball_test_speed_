@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>App Videos</title>
 <style>
-  :root { --bg:#0b1424; --card:#13213a; --card2:#0f1b30; --line:#24385c; --text:#eef3fb; --muted:#93a4c0; --gold:#e9ad2f; --red:#ff8a8a; --green:#43c98a; }
+  :root { color-scheme:light; --bg:#f3f5f9; --card:#ffffff; --card2:#f8f9fc; --line:#dde3ec; --text:#14213a; --muted:#5b6b85; --gold:#e9ad2f; --accent:#8a5a00; --red:#b3261e; --green:#127a4a; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 system-ui, -apple-system, sans-serif; }
@@ -14,7 +14,7 @@
   .wrap { max-width:1180px; margin:0 auto; padding:0 16px; }
   header .wrap { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:14px; padding-bottom:14px; flex-wrap:wrap; }
   h1 { font-size:20px; margin:0; }
-  a { color:var(--gold); text-decoration:none; }
+  a { color:var(--accent); text-decoration:none; font-weight:600; }
   input, button { font:inherit; border-radius:8px; border:1px solid var(--line); padding:10px 14px; background:var(--card); color:var(--text); }
   button { cursor:pointer; background:var(--gold); color:#10192b; font-weight:700; border-color:var(--gold); }
   main.wrap { padding-top:20px; padding-bottom:60px; }
@@ -36,14 +36,15 @@
   .novideo { display:grid; place-items:center; color:var(--muted); }
   .tabs { display:flex; border-bottom:1px solid var(--line); }
   .tabs button { flex:1; border:0; border-radius:0; background:none; color:var(--muted); font-size:13px; font-weight:600; padding:9px; }
-  .tabs button[aria-pressed="true"] { color:var(--gold); box-shadow:inset 0 -2px 0 var(--gold); }
+  .tabs button[aria-pressed="true"] { color:var(--accent); box-shadow:inset 0 -2px 0 var(--gold); }
   .info { padding:12px; }
   .speed { font-size:28px; font-weight:800; line-height:1.1; } .speed small { font-size:13px; color:var(--muted); font-weight:600; }
   .badge { display:inline-block; border-radius:6px; padding:1px 8px; font-size:11px; font-weight:700; margin-right:4px; border:1px solid var(--line); color:var(--muted); }
   .badge.ok { color:var(--green); border-color:var(--green); }
   .muted { color:var(--muted); font-size:12px; margin-top:6px; }
   .warn { color:var(--red); font-size:12px; margin-top:6px; }
-  .more { display:block; margin:0 auto 16px; background:var(--card2); color:var(--gold); border-color:var(--line); }
+  .more { display:block; margin:0 auto 16px; background:var(--card2); color:var(--accent); border-color:var(--line); }
+  .stat, .player, .login, header { box-shadow:0 1px 3px rgba(20,33,58,.07); }
 </style>
 </head>
 <body>
