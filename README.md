@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # PRO CORPORATE LEAGUE: Cricket Bowling Speed Analyzer
 ## Production-Grade Cricket Ball Speed Measurement System (Zoota Style)
 
@@ -205,3 +206,6 @@ python cricket_ball_speed/tests/run_all.py
 # 2. Run all 20 FastAPI REST endpoints & DRS engine integration tests
 python -m unittest discover -s tests -p "test_*.py" -v
 ```
+=======
+# Ball_test_speed_
+>>>>>>> origin/main
