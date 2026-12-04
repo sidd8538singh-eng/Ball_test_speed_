@@ -960,8 +960,10 @@
     if (el.speedUncertaintyText) {
       if (unc !== null && unc !== undefined) {
         el.speedUncertaintyText.textContent = `±${unc.toFixed(1)} km/h uncertainty`;
+      } else if (result.speed_method === 'along_pitch_average') {
+        el.speedUncertaintyText.textContent = 'Secondary along-pitch average (V5)';
       } else {
-        el.speedUncertaintyText.textContent = '±5.8 km/h uncertainty';
+        el.speedUncertaintyText.textContent = result.rejection_reason || 'Uncertainty unavailable';
       }
     }
 

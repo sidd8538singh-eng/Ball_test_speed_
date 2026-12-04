@@ -31,12 +31,14 @@ def run_server(host: Optional[str] = None, port: Optional[int] = None, reload: b
     import uvicorn
     server_host = host or os.getenv("HOST", "0.0.0.0")
     server_port = port if port is not None else int(os.getenv("PORT", "8000"))
+    display_host = "127.0.0.1" if server_host in ("0.0.0.0", "::") else server_host
     print("=" * 70)
     print("STARTING CRICKET BOWLING SPEED ANALYZER SERVER")
-    print(f"Server URL:     http://{server_host}:{server_port}")
-    print(f"API Docs:       http://{server_host}:{server_port}/docs")
-    print(f"Healthcheck:    http://{server_host}:{server_port}/health")
-    print(f"Live WebSocket: ws://{server_host}:{server_port}/ws/live")
+    print(f"Server URL:     http://{display_host}:{server_port}/")
+    print(f"API Docs:       http://{display_host}:{server_port}/docs")
+    print(f"Healthcheck:    http://{display_host}:{server_port}/health")
+    print(f"Live WebSocket: ws://{display_host}:{server_port}/ws/live")
+    print(f"(Listening on {server_host}:{server_port})")
     print("=" * 70)
     uvicorn.run("backend.app:app", host=server_host, port=server_port, reload=reload)
 

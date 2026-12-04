@@ -1,10 +1,11 @@
 """
 Mobile app API: upload a delivery video with a player_id, analyse it automatically,
-return the speed as JSON together with the input and output video URLs.
+return the speed as JSON together with the input, output, report, and debug URLs.
 
     POST /api/app/analyze              multipart: player_id, video
     GET  /api/app/result/{request_id}
     GET  /api/app/video/{request_id}?type=input|output
+    GET  /api/app/artifact/{request_id}/{artifact_name}
 
 All routes need the header X-API-Key (env APP_API_KEY).
 Videos are analysed one at a time; job state is kept on disk and resumed after a restart.
@@ -19,6 +20,7 @@ import queue
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import uuid
 from datetime import datetime, timezone
@@ -31,6 +33,11 @@ from fastapi.responses import FileResponse, JSONResponse
 logger = logging.getLogger("ZootaDRS.AppAPI")
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+import v5_adapter  # noqa: E402
+
 INPUT_DIR = os.path.join(ROOT_DIR, "storage", "input")
 RESULTS_DIR = os.path.join(ROOT_DIR, "storage", "results")
 JOBS_DIR = os.path.join(ROOT_DIR, "storage", "app_jobs")
@@ -42,6 +49,20 @@ VIDEO_TYPES = {
     ".webm": "video/webm",
     ".avi": "video/x-msvideo",
 }
+ARTIFACT_MEDIA_TYPES = {
+    "report.json": ("json_report", "application/json"),
+    "v5_report.json": ("v5_report", "application/json"),
+    "summary.xlsx": (
+        "excel_report",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ),
+    "ball_track_debug.png": ("ball_tracking_debug", "image/png"),
+    "ball_2d_kalman_debug.png": ("kalman_2d_debug", "image/png"),
+    "ball_3d_kalman_debug.png": ("kalman_3d_debug", "image/png"),
+    "line_calibration_debug.png": ("line_calibration_debug", "image/png"),
+    "homography_debug.png": ("homography_debug", "image/png"),
+    "release_debug.png": ("release_debug", "image/png"),
+}
 PLAYER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 REQUEST_ID_RE = re.compile(r"^[a-f0-9]{32}$")
 
@@ -49,6 +70,7 @@ router = APIRouter(prefix="/api/app", tags=["Mobile App"])
 
 _jobs: "queue.Queue[str]" = queue.Queue()
 _worker_lock = threading.Lock()
+_job_file_lock = threading.Lock()
 _worker: Optional[threading.Thread] = None
 
 
@@ -74,21 +96,32 @@ def _job_path(request_id: str) -> str:
 
 
 def _save_job(job: Dict[str, Any]) -> None:
+    import time
     os.makedirs(JOBS_DIR, exist_ok=True)
-    tmp = _job_path(job["request_id"]) + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(job, f, default=str)
-    os.replace(tmp, _job_path(job["request_id"]))
+    target = _job_path(job["request_id"])
+    tmp = target + ".tmp"
+    with _job_file_lock:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(job, f, default=str)
+        for attempt in range(5):
+            try:
+                os.replace(tmp, target)
+                return
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.02)
 
 
 def _load_job(request_id: str) -> Optional[Dict[str, Any]]:
     if not REQUEST_ID_RE.match(request_id):
         return None
-    try:
-        with open(_job_path(request_id), "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return None
+    with _job_file_lock:
+        try:
+            with open(_job_path(request_id), "r", encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
 
 
 def _number(value: Any) -> Optional[float]:
@@ -113,23 +146,41 @@ def _to_h264(source: str) -> str:
     except (subprocess.SubprocessError, OSError) as exc:
         logger.warning("H.264 conversion failed, serving original output: %s", exc)
         return source
-    os.remove(source)
-    return target
+    if os.path.isfile(target) and os.path.getsize(target) > 0:
+        os.remove(source)
+        return target
+    return source
 
 
-def _run_pipeline(video_path: str, output_dir: str) -> Dict[str, Any]:
-    try:
-        from cricket_ball_speed.main import CricketSpeedPipeline
-    except ImportError:
-        from main import CricketSpeedPipeline
+def _make_url_builder(request_id: str):
+    public = os.getenv("APP_PUBLIC_BASE_URL", "").rstrip("/")
+    artifact_names = {kind: fname for fname, (kind, _) in ARTIFACT_MEDIA_TYPES.items()}
 
-    pipeline = CricketSpeedPipeline(config_dir=CBS_CONFIG_DIR)
-    return pipeline.process_delivery(
+    def _build(kind: str, _path: str) -> Optional[str]:
+        if kind == "input_video":
+            rel = f"/api/app/video/{request_id}?type=input"
+        elif kind == "annotated_video":
+            rel = f"/api/app/video/{request_id}?type=output"
+        elif kind in artifact_names:
+            rel = f"/api/app/artifact/{request_id}/{artifact_names[kind]}"
+        else:
+            return None
+        return f"{public}{rel}" if public else rel
+
+    return _build
+
+
+def _run_pipeline(video_path: str, output_dir: str, player_id: str, request_id: str) -> Dict[str, Any]:
+    return v5_adapter.run_v5_pipeline(
         video_path=video_path,
-        headless=True,
         output_dir=output_dir,
+        player_id=player_id,
+        job_id=request_id,
+        config_dir=CBS_CONFIG_DIR,
         generate_videos=True,
-        generate_diagnostic=False,
+        generate_excel=True,
+        url_builder=_make_url_builder(request_id),
+        video_postprocessor=_to_h264,
     )
 
 
@@ -147,30 +198,52 @@ def _process(request_id: str) -> None:
 
     try:
         output_dir = os.path.join(RESULTS_DIR, job["player_id"], request_id)
-        res = _run_pipeline(job["input_path"], output_dir)
+        res = _run_pipeline(job["input_path"], output_dir, job["player_id"], request_id)
 
-        release = _number(res.get("release_speed_kmh"))
+        final_speed = _number(res.get("release_speed_kmh"))
         output_path = res.get("final_video")
-        if output_path and os.path.isfile(output_path):
-            output_path = _to_h264(output_path)
-        else:
+        if not output_path or not os.path.isfile(output_path):
             output_path = None
+
+        artifact_paths: Dict[str, str] = {}
+        if res.get("json_report") and os.path.isfile(res["json_report"]):
+            artifact_paths["json_report"] = res["json_report"]
+        if res.get("excel_report") and os.path.isfile(res["excel_report"]):
+            artifact_paths["excel_report"] = res["excel_report"]
+        for k, p in (res.get("debug_artifacts") or {}).items():
+            if p and os.path.isfile(p):
+                artifact_paths[k] = p
 
         job.update(
             status="COMPLETED",
             speed={
-                "release_kmh": release,
-                "release_mph": round(release * 0.621371, 1) if release else None,
+                "release_kmh": final_speed,
+                "release_mph": round(final_speed * 0.621371, 1) if final_speed else None,
                 "c1_c2_kmh": _number(res.get("c1_c2_speed_kmh")),
+                "speed_kmh": res.get("release_speed_kmh"),
+                "main_v5_speed_kmh": res.get("main_v5_speed_kmh"),
+                "along_pitch_average_kmh": res.get("along_pitch_average_kmh"),
+                "speed_method": res.get("speed_method"),
+                "sample_count": res.get("sample_count"),
+                "status": res.get("v5_status"),
+                "uncertainty_kmh": res.get("uncertainty_kmh"),
+                "confidence": res.get("confidence"),
             },
             speed_type=res.get("status"),
+            speed_method=res.get("speed_method"),
             quality_score=res.get("qc_score"),
-            message=None if release else (res.get("rejection_reason") or "Speed could not be measured."),
+            message=None if final_speed else (res.get("rejection_reason") or "Speed could not be measured."),
             output_path=output_path,
+            artifact_paths=artifact_paths,
+            outputs=res.get("outputs") or {},
         )
-    except Exception:
+    except Exception as exc:
         logger.exception("App analysis %s failed", request_id)
-        job.update(status="FAILED", message="Could not analyse this video.")
+        job.update(
+            status="FAILED",
+            message=f"Could not analyse this video: {exc}",
+            output_path=None,
+        )
     finally:
         job["finished_at"] = datetime.now(timezone.utc).isoformat()
         _save_job(job)
@@ -281,16 +354,28 @@ def result(request_id: str, request: Request, x_api_key: Optional[str] = Header(
         return {"success": False, **base, "message": job.get("message")}
 
     public = os.getenv("APP_PUBLIC_BASE_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
+
+    def _abs(url: Optional[str]) -> Optional[str]:
+        if not url:
+            return None
+        if url.startswith("http://") or url.startswith("https://"):
+            return url
+        return f"{public}{url}"
+
     video_url = f"{public}/api/app/video/{request_id}"
+    outputs = {k: _abs(v) for k, v in (job.get("outputs") or {}).items()}
     return {
         "success": True,
         **base,
         "speed": job.get("speed"),
         "speed_type": job.get("speed_type"),
+        "speed_method": job.get("speed_method"),
         "quality_score": job.get("quality_score"),
         "message": job.get("message"),
         "input_video_url": f"{video_url}?type=input",
         "output_video_url": f"{video_url}?type=output" if job.get("output_path") else None,
+        "json_report_url": outputs.get("json_report"),
+        "outputs": outputs,
     }
 
 
@@ -308,3 +393,20 @@ def video_file(request_id: str, type: str = "output", x_api_key: Optional[str] =
     ext = os.path.splitext(path)[1].lower()
     return FileResponse(path, media_type=VIDEO_TYPES.get(ext, "video/mp4"),
                         filename=f"{job['player_id']}_{type}{ext}")
+
+
+@router.get("/artifact/{request_id}/{artifact_name}")
+def artifact_file(request_id: str, artifact_name: str, x_api_key: Optional[str] = Header(None)):
+    denied = _check_key(x_api_key)
+    if denied:
+        return denied
+    if artifact_name not in ARTIFACT_MEDIA_TYPES:
+        return _error(400, "Unknown artifact name.")
+    job = _load_job(request_id)
+    if not job:
+        return _error(404, "Unknown request_id.")
+    kind, media_type = ARTIFACT_MEDIA_TYPES[artifact_name]
+    path = (job.get("artifact_paths") or {}).get(kind)
+    if not path or not os.path.isfile(path):
+        return _error(404, "Artifact not found or not ready.")
+    return FileResponse(path, media_type=media_type, filename=artifact_name)

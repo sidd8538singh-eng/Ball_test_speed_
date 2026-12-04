@@ -32,11 +32,7 @@ if ROOT_DIR not in sys.path:
     sys.path.insert(0, ROOT_DIR)
 
 from video.metadata import extract_video_metadata, VideoMetadata
-
-try:
-    from cricket_ball_speed.main import CricketSpeedPipeline
-except ImportError:
-    from main import CricketSpeedPipeline
+import v5_adapter
 
 logger = logging.getLogger("ZootaDRS.VideoService")
 
@@ -55,27 +51,38 @@ class VideoService:
         # Background analysis tasks: task_id -> task status & results
         self.tasks: Dict[str, Dict[str, Any]] = {}
         self._lock = threading.Lock()
+        self._disk_lock = threading.Lock()
 
     def _save_task_to_disk(self, task_id: str, data: Dict[str, Any]):
         """Persists task state to disk for cross-worker process availability."""
+        import time
         try:
             path = os.path.join(self.task_dir, f"{task_id}.json")
             temp_path = f"{path}.tmp"
-            with open(temp_path, "w", encoding="utf-8") as f:
-                json.dump(data, f, default=str)
-            os.replace(temp_path, path)
+            with self._disk_lock:
+                with open(temp_path, "w", encoding="utf-8") as f:
+                    json.dump(data, f, default=str)
+                for attempt in range(5):
+                    try:
+                        os.replace(temp_path, path)
+                        return
+                    except PermissionError:
+                        if attempt == 4:
+                            raise
+                        time.sleep(0.02)
         except Exception as e:
             logger.debug(f"Task {task_id} persistence to disk notice: {e}")
 
     def _load_task_from_disk(self, task_id: str) -> Optional[Dict[str, Any]]:
         """Loads task state from disk if not present in memory."""
         path = os.path.join(self.task_dir, f"{task_id}.json")
-        if os.path.isfile(path):
-            try:
-                with open(path, "r", encoding="utf-8") as f:
-                    return json.load(f)
-            except Exception as e:
-                logger.debug(f"Task {task_id} disk read notice: {e}")
+        with self._disk_lock:
+            if os.path.isfile(path):
+                try:
+                    with open(path, "r", encoding="utf-8") as f:
+                        return json.load(f)
+                except Exception as e:
+                    logger.debug(f"Task {task_id} disk read notice: {e}")
         return None
 
     def save_uploaded_file_stream(self, upload_file) -> Dict[str, Any]:
@@ -343,25 +350,50 @@ class VideoService:
         self,
         video_path: str,
         custom_calibration: Optional[Dict[str, Any]] = None,
-        radar_speed: Optional[float] = None
+        radar_speed: Optional[float] = None,
+        player_id: Optional[str] = None,
     ) -> str:
         """
-        Launches full video delivery analysis in a background thread.
+        Launches full V5 video delivery analysis in a background thread.
         Returns a unique task_id for tracking progress.
         """
         task_id = str(uuid.uuid4())
         initial_state = {
             "task_id": task_id,
             "video_path": video_path,
+            "player_id": player_id,
             "status": "processing",
             "progress_pct": 0.0,
-            "stage": "Initializing bowling analysis engine...",
+            "stage": "Initializing V5 bowling analysis engine...",
             "result": None,
             "error": None
         }
         with self._lock:
             self.tasks[task_id] = initial_state
         self._save_task_to_disk(task_id, initial_state)
+
+        artifact_names = {
+            "v5_report": "v5_report.json",
+            "ball_tracking_debug": "ball_track_debug.png",
+            "kalman_2d_debug": "ball_2d_kalman_debug.png",
+            "kalman_3d_debug": "ball_3d_kalman_debug.png",
+            "line_calibration_debug": "line_calibration_debug.png",
+            "homography_debug": "homography_debug.png",
+            "release_debug": "release_debug.png",
+        }
+
+        def _url_builder(kind: str, _path: str) -> Optional[str]:
+            if kind == "input_video":
+                return f"/api/video/input/{task_id}"
+            if kind == "annotated_video":
+                return f"/api/video/download/final/{task_id}"
+            if kind == "json_report":
+                return f"/api/video/download/json/{task_id}"
+            if kind == "excel_report":
+                return f"/api/video/download/excel/{task_id}"
+            if kind in artifact_names:
+                return f"/api/video/artifact/{task_id}/{artifact_names[kind]}"
+            return None
 
         def worker():
             try:
@@ -372,20 +404,18 @@ class VideoService:
                             self.tasks[task_id]["stage"] = stage
                             self._save_task_to_disk(task_id, self.tasks[task_id])
 
-                pipeline = CricketSpeedPipeline(
-                    config_dir=os.path.join(CBS_DIR, "config")
-                )
-                output_dir = os.path.join(ROOT_DIR, "storage", "results")
-
-                res = pipeline.process_delivery(
+                output_dir = os.path.join(ROOT_DIR, "storage", "results", task_id)
+                res = v5_adapter.run_v5_pipeline(
                     video_path=video_path,
-                    custom_calibration_data=custom_calibration,
-                    headless=True,
-                    radar_speed=radar_speed,
                     output_dir=output_dir,
-                    generate_videos=True,        # final video with speed badge
-                    generate_diagnostic=False,   # slow HUD video stays off for web
-                    progress_callback=on_progress
+                    player_id=player_id,
+                    job_id=task_id,
+                    config_dir=os.path.join(CBS_DIR, "config"),
+                    radar_speed=radar_speed,
+                    generate_videos=True,
+                    generate_excel=True,
+                    url_builder=_url_builder,
+                    progress_callback=on_progress,
                 )
 
                 with self._lock:
@@ -408,6 +438,13 @@ class VideoService:
         thread = threading.Thread(target=worker, daemon=True)
         thread.start()
         return task_id
+
+    def get_task_record(self, task_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            task = self.tasks.get(task_id)
+        if not task:
+            task = self._load_task_from_disk(task_id)
+        return task
 
     def get_task_status(self, task_id: str) -> Optional[Dict[str, Any]]:
         with self._lock:

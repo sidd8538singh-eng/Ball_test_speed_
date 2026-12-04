@@ -17,8 +17,6 @@ from drs_engine import DRSCalibrationEngine, FrameDetectionResult, DetectedWicke
 from calibration.camera_model import CameraModel
 from calibration.drs_line import DRSLine, DRSLineValidator
 from calibration.calibration_manager import CalibrationResult
-from filtering.kalman_2d import Kalman2D
-from speed.velocity_estimator import VelocityEstimator
 
 logger = logging.getLogger("ZootaDRS.LiveService")
 
@@ -52,7 +50,6 @@ class LiveCameraService:
         self.is_camera_stable: bool = True
 
         # Ball tracking and speed state
-        self.ball_kalman: Optional[Kalman2D] = None
         self.tracked_ball_positions: List[Tuple[float, float, float]] = [] # [(u, v, ts)]
         self.release_speed_kmh: Optional[float] = None
         self.current_speed_kmh: Optional[float] = None

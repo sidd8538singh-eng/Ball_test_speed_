@@ -672,6 +672,44 @@ def download_analysis_artifact(artifact_type: str, task_id: str):
     )
 
 
+@app.get("/api/video/input/{task_id}")
+def download_task_input_video(task_id: str):
+    """Serves the original input video for an analysis task."""
+    task = video_service.get_task_record(task_id)
+    if not task:
+        raise HTTPException(status_code=404, detail="Task ID not found.")
+    v_path = task.get("video_path")
+    if not v_path or not os.path.isfile(v_path):
+        raise HTTPException(status_code=404, detail="Input video file not found.")
+    ext = os.path.splitext(v_path)[1].lower()
+    media_type = "video/quicktime" if ext == ".mov" else ("video/webm" if ext == ".webm" else "video/mp4")
+    return FileResponse(v_path, media_type=media_type, filename=os.path.basename(v_path))
+
+
+@app.get("/api/video/artifact/{task_id}/{artifact_name}")
+def download_task_debug_artifact(task_id: str, artifact_name: str):
+    """Serves V5 debug images and V5 raw JSON report for an analysis task."""
+    artifact_map = {
+        "v5_report.json": ("v5_report", "application/json"),
+        "ball_track_debug.png": ("ball_tracking_debug", "image/png"),
+        "ball_2d_kalman_debug.png": ("kalman_2d_debug", "image/png"),
+        "ball_3d_kalman_debug.png": ("kalman_3d_debug", "image/png"),
+        "line_calibration_debug.png": ("line_calibration_debug", "image/png"),
+        "homography_debug.png": ("homography_debug", "image/png"),
+        "release_debug.png": ("release_debug", "image/png"),
+    }
+    if artifact_name not in artifact_map:
+        raise HTTPException(status_code=400, detail="Unknown artifact name.")
+    res = video_service.get_task_result(task_id)
+    if not res:
+        raise HTTPException(status_code=404, detail="Results not ready.")
+    dict_key, media_type = artifact_map[artifact_name]
+    file_path = (res.get("debug_artifacts") or {}).get(dict_key)
+    if not file_path or not os.path.isfile(file_path):
+        raise HTTPException(status_code=404, detail=f"Artifact {artifact_name} not found.")
+    return FileResponse(file_path, media_type=media_type, filename=artifact_name)
+
+
 # -----------------------------------------------------------------------------
 # WebSocket for Live Camera Streaming & Speed Dashboard
 # -----------------------------------------------------------------------------

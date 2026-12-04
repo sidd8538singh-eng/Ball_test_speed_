@@ -77,11 +77,14 @@ def _read_report(path: Optional[str]) -> Dict[str, Any]:
             report = json.load(f)
     except (OSError, ValueError):
         return {}
+    speed_block = report.get("speed") or {}
     release = (report.get("speed_measurement") or {}).get("release_speed") or {}
     logs = " ".join(str(line) for line in release.get("calculation_logs") or [])
+    speed_kmh = speed_block.get("speed_kmh") if "speed_kmh" in speed_block else release.get("speed_km_h")
+    speed_type = report.get("app_status") or release.get("status") or speed_block.get("status")
     return {
-        "speed_kmh": release.get("speed_km_h"),
-        "speed_type": release.get("status"),
+        "speed_kmh": speed_kmh,
+        "speed_type": speed_type,
         "placeholder": any(mark in logs for mark in PLACEHOLDER_MARKS),
     }
 
