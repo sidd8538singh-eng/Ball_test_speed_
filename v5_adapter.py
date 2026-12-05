@@ -396,21 +396,8 @@ def validate_input_video(video_path: str) -> Dict[str, Any]:
 STUMPS_NOT_DETECTED_MSG = "Stumps not detected"
 
 
-STUMP_CHECK_FRAMES = 30
-STUMP_CHECK_MIN_FRAMES = 5
-
-
-def stumps_missing_in_first_frames(video_path: str, stump_model: Any) -> bool:
-    """True when both wickets are seen in fewer than 5 of the first 30 frames."""
-    seen = 0
-    for _, frame in v5.read_frames(video_path, range(STUMP_CHECK_FRAMES)):
-        if v5.split_near_far(v5.group_wicket_boxes(v5._stump_boxes(frame, stump_model))):
-            seen += 1
-    return seen < STUMP_CHECK_MIN_FRAMES
-
-
 def stumps_not_detected(v5_report: Dict[str, Any]) -> bool:
-    """Fallback (injected report, no models): both wickets absent from V5's calibration."""
+    """True when V5's calibration found no wickets."""
     cal = v5_report.get("calibration") or {}
     return not (cal.get("near_wicket_center_px") and cal.get("far_wicket_center_px"))
 
@@ -693,33 +680,24 @@ def run_v5_pipeline(
         if v5_report_override is None:
             _progress(15.0, "Loading V5 detection models")
             models = load_v5_models(config_dir=config_dir, model_overrides=model_overrides)
-            try:
-                stumps_missing = stumps_missing_in_first_frames(working_video_path, models["stumps"])
-            except Exception:
-                stumps_missing = None   # check could not run: fall back to V5's own wicket result below
 
-            if stumps_missing:
-                raw_v5_report = {}      # stumps not seen: analysis is not run
-            else:
-                _progress(30.0, "Running V5 calibration, ball tracking, and 3D speed estimation")
-                with _V5_RUN_LOCK:
-                    raw_v5_report = v5.process_video(
-                        video_path=working_video_path,
-                        ball_model=models["ball"],
-                        bowler_model=models["bowler"],
-                        stump_model=models["stumps"],
-                        pitch_model=models["pitch"],
-                        output_dir=debug_dir,
-                        intrinsics_path=resolve_intrinsics_path(intrinsics_path),
-                        landmarks_path=landmarks_path,
-                    )
+            _progress(30.0, "Running V5 calibration, ball tracking, and 3D speed estimation")
+            with _V5_RUN_LOCK:
+                raw_v5_report = v5.process_video(
+                    video_path=working_video_path,
+                    ball_model=models["ball"],
+                    bowler_model=models["bowler"],
+                    stump_model=models["stumps"],
+                    pitch_model=models["pitch"],
+                    output_dir=debug_dir,
+                    intrinsics_path=resolve_intrinsics_path(intrinsics_path),
+                    landmarks_path=landmarks_path,
+                )
         else:
             raw_v5_report = v5_report_override
-            stumps_missing = stumps_not_detected(v5.to_jsonable(raw_v5_report))
 
         v5_report = v5.to_jsonable(raw_v5_report)
-        if stumps_missing is None:
-            stumps_missing = stumps_not_detected(v5_report)
+        stumps_missing = stumps_not_detected(v5_report)
         debug_artifacts = _collect_v5_artifacts(debug_dir)
 
         _progress(75.0, "Validating V5 speed result")

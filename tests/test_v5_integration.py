@@ -452,10 +452,9 @@ class TestV5Integration(unittest.TestCase):
         self.assertIn(res["v5_status"], ("valid", "invalid"))
         self.assertTrue(os.path.isfile(res["json_report"]))
         self.assertTrue(os.path.isfile(res["final_video"]))
-        # The synthetic video has no real stumps: analysis is skipped and "Stumps not detected" is reported.
-        self.assertFalse(res["stumps_detected"])
-        self.assertEqual(res["message"], "Stumps not detected")
-        self.assertEqual(res["debug_artifacts"], {})
+        for key in ("ball_tracking_debug", "kalman_2d_debug", "kalman_3d_debug", "line_calibration_debug", "homography_debug", "release_debug", "v5_report"):
+            self.assertIn(key, res["debug_artifacts"])
+            self.assertTrue(os.path.isfile(res["debug_artifacts"][key]))
 
     def test_k_orientation_normalization_for_unrotated_capture(self):
         # Simulate an OpenCV build where CAP_PROP_ORIENTATION_AUTO defaults to 0
