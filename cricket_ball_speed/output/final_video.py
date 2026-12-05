@@ -69,7 +69,7 @@ class FinalVideoRenderer:
         # video, and a sensible size for portrait (phone) video.
         s = max(w, h) / 1920.0
 
-        has_speed = "NOT MEASURED" not in speed_text
+        has_speed = "NOT MEASURED" not in speed_text and "not detected" not in speed_text.lower()
         date_font = cv2.FONT_HERSHEY_SIMPLEX
         speed_font = cv2.FONT_HERSHEY_DUPLEX
         date_scale = max(0.35, 0.44 * s)
@@ -123,7 +123,8 @@ def generate_final_video(
     freeze_last_frame_seconds: float = 1.5,
     custom_timestamp_str: Optional[str] = None,
     release_frame_index: Optional[int] = None,
-    show_delay_after_release_sec: float = 1.0
+    show_delay_after_release_sec: float = 1.0,
+    message_override: Optional[str] = None
 ) -> str:
     """
     Renders the broadcast final video showing ONLY bowling speed and date/time.
@@ -191,6 +192,11 @@ def generate_final_video(
             speed_str = f"{speed_kmh:.1f} km/h"
         else:
             speed_str = "NOT MEASURED"
+
+        if message_override:
+            speed_str = message_override
+            release_frame_index = 0
+            show_delay_after_release_sec = 0.0
 
         time_str = custom_timestamp_str or datetime.datetime.now().strftime("%Y-%m-%d  %H:%M:%S")
 

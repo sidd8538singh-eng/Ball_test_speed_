@@ -393,6 +393,15 @@ def validate_input_video(video_path: str) -> Dict[str, Any]:
     }
 
 
+STUMPS_NOT_DETECTED_MSG = "Stumps not detected"
+
+
+def stumps_not_detected(v5_report: Dict[str, Any]) -> bool:
+    """True when V5 could not find both wickets in the sampled frames."""
+    cal = v5_report.get("calibration") or {}
+    return not (cal.get("near_wicket_center_px") and cal.get("far_wicket_center_px"))
+
+
 def _verify_rendered_video(video_path: str) -> Dict[str, Any]:
     """Confirm the rendered output video exists on disk and contains decodable frames."""
     if not video_path or not os.path.isfile(video_path):
@@ -713,6 +722,7 @@ def run_v5_pipeline(
                 fps=fps_used,
                 release_frame_index=int(release_frame) if release_frame is not None else None,
                 show_delay_after_release_sec=1.0,
+                message_override=STUMPS_NOT_DETECTED_MSG if stumps_not_detected(v5_report) else None,
             )
             if video_postprocessor is not None:
                 final_video_path = video_postprocessor(final_video_path)
@@ -764,6 +774,13 @@ def run_v5_pipeline(
         job_id=job_id,
         url_builder=url_builder,
     )
+    if stumps_not_detected(v5_report):
+        app_report["message"] = STUMPS_NOT_DETECTED_MSG
+        app_report["stumps_detected"] = False
+        app_report["speed"]["rejection_reason"] = STUMPS_NOT_DETECTED_MSG
+        app_report["speed"]["primary_rejection_reason"] = STUMPS_NOT_DETECTED_MSG
+    else:
+        app_report["stumps_detected"] = True
     write_application_report(app_report, json_report_path)
 
     _progress(100.0, "Analysis complete")
@@ -790,8 +807,10 @@ def run_v5_pipeline(
         "qc_score": qc_score,
         "confidence": speed_res.confidence,
         "confidence_level": speed_res.confidence_level,
-        "rejection_reason": speed_res.rejection_reason,
-        "primary_rejection_reason": speed_res.primary_rejection_reason,
+        "rejection_reason": app_report["speed"]["rejection_reason"],
+        "primary_rejection_reason": app_report["speed"]["primary_rejection_reason"],
+        "message": app_report.get("message"),
+        "stumps_detected": app_report["stumps_detected"],
         "secondary_note": speed_res.secondary_note,
         "json_report": json_report_path,
         "excel_report": excel_report_path,
