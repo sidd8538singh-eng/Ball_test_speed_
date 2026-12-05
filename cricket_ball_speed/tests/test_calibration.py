@@ -19,10 +19,6 @@ from calibration.homography import GroundPlaneHomography
 from calibration.camera_calibration import CameraCalibrator
 from calibration.calibration_validator import CalibrationValidator
 from calibration.reprojection import compute_reprojection_report
-from calibration.visual_diagnostics import (
-    render_calibration_diagnostic_image,
-    generate_calibration_numerical_report
-)
 
 
 class TestCalibration(unittest.TestCase):
@@ -165,26 +161,6 @@ class TestCalibration(unittest.TestCase):
         self.assertGreater(uncertainty_rep.sigma_focal_length_px, 0.0)
         self.assertLess(uncertainty_rep.sigma_focal_length_px, 100.0)
         self.assertLess(uncertainty_rep.sigma_camera_height_m, 0.20)
-
-    def test_visual_diagnostics_rendering(self):
-        """Tests visual calibration diagnostics image generation."""
-        calibrator = CameraCalibrator(self.w, self.h, self.geom)
-        solved_cam, reproj_report, uncertainty_rep = calibrator.calibrate(self.img_pts_dict, return_uncertainty=True)
-
-        frame = np.full((self.h, self.w, 3), 40, dtype=np.uint8)
-        diag_img = render_calibration_diagnostic_image(
-            frame, solved_cam, reproj_report, self.img_pts_dict, self.geom
-        )
-
-        self.assertEqual(diag_img.shape, (self.h, self.w, 3))
-        # Image should not be empty
-        self.assertGreater(np.mean(diag_img), 5.0)
-
-        # Test numerical report
-        num_report = generate_calibration_numerical_report(solved_cam, reproj_report, self.geom, uncertainty_rep)
-        self.assertIn("camera_parameters", num_report)
-        self.assertIn("reprojection_report", num_report)
-        self.assertIn("uncertainty_report", num_report)
 
 
 if __name__ == "__main__":

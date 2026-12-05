@@ -103,6 +103,26 @@ def resolve_model_paths(config_dir: Optional[str] = None) -> Dict[str, Optional[
     }
 
 
+DEFAULT_INTRINSICS_FILE = os.path.join(CBS_DIR, "config", "camera_intrinsics.json")
+
+
+def resolve_intrinsics_path(explicit: Optional[str] = None) -> Optional[str]:
+    """
+    Camera intrinsics for V5. Without them V5 only ESTIMATES the focal length, which makes the 3-D depth
+    (and therefore the speed) too uncertain and the speed is usually rejected.
+    Order: explicit argument -> CAMERA_INTRINSICS_PATH env var -> config/camera_intrinsics.json.
+    """
+    for cand in (explicit, os.environ.get("CAMERA_INTRINSICS_PATH"), DEFAULT_INTRINSICS_FILE):
+        if cand and os.path.isfile(cand):
+            return cand
+    logger.warning(
+        "No camera intrinsics file found (set CAMERA_INTRINSICS_PATH or add %s): "
+        "V5 will estimate the focal length and speed will often be rejected.",
+        DEFAULT_INTRINSICS_FILE,
+    )
+    return None
+
+
 def load_v5_models(
     config_dir: Optional[str] = None,
     model_overrides: Optional[Dict[str, Any]] = None,
@@ -661,7 +681,7 @@ def run_v5_pipeline(
                     stump_model=models["stumps"],
                     pitch_model=models["pitch"],
                     output_dir=debug_dir,
-                    intrinsics_path=intrinsics_path,
+                    intrinsics_path=resolve_intrinsics_path(intrinsics_path),
                     landmarks_path=landmarks_path,
                 )
         else:
